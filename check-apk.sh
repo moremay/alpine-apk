@@ -2,7 +2,7 @@
 #
 # 对照某个包在「stable（Alpine 3.x）」「edge」「本地仓库」中的版本，
 # 用于判断上游是否已经修掉某个 CVE：
-#   - edge 已升到修复版本、stable 还没升  → 要么固定到 edge 的版本，要么自己 backport（见 libxml2/）
+#   - edge 已升到修复版本、stable 还没升  → 固定到 edge 的版本，或在本仓库自行 backport
 #   - stable 已升                          → 直接把 Dockerfile 里的固定版本改成新版本
 #   - 三处都一样                            → 本地包没有额外价值，可考虑移除
 # 每个通道只显示一行（main/community 取较高者）；版本仅在来自 community 时标注
@@ -14,7 +14,7 @@
 # 结论行（三个通道取最高版本，再与基础镜像已装版本比较）：
 #   无需pinning                      → 镜像已带最新版，或包里原本没装、apk add 会直接装最新
 #   pinning stable <pkg>=<ver>       → 最高版在 stable，但镜像自带更旧的版本，需显式 pin 才会升级
-#   pinning edge <pkg>=<ver>         → 需固定到 edge 的版本（或自行 backport，见 libxml2/）
+#   pinning edge <pkg>=<ver>         → 需固定到 edge 的版本（或在本仓库自行 backport）
 #   pinning local <pkg>=<ver>        → 需固定到本地仓库的包（pkgrel=100，含 backport）
 
 set -e
@@ -23,7 +23,7 @@ cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 
 usage() {
   cat >&2 <<EOF
-用法: $0 [-m] <pkg...>   例: $0 wolfssl curl libxml2
+用法: $0 [-m] <pkg...>   例: $0 wolfssl curl
 
   -m, --mirrors   用 mirrors.nju.edu.cn 替换 dl-cdn.alpinelinux.org
                   （国内网络访问 dl-cdn 常因 DNS 失败；也可直接 MIRRORS=<镜像站> $0 ...）
@@ -189,7 +189,7 @@ for pkg in "$@"; do
 
   # 取三处最高版本，结论给出是否需要在 Dockerfile 里 pin。
   # 比较的是完整版本号（含 -rN），pkgrel 参与比较且不忽略：
-  #   2.13.9-r100（本地）> 2.13.9-r3（edge）> 2.13.9-r2（stable）
+  #   8.23.0-r100（本地）> 8.23.0-r0（stable/edge）
   # 仅当版本号完全相同时才按 stable > edge > local 取（官方补丁优先于本地 backport）。
   newest_ch=""
   newest_v=""
