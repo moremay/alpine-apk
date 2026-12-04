@@ -9,7 +9,7 @@
 # "(community)"，便于判断该包能否直接从 defaults 的 main 获得。
 #
 # 另外会显示「基础镜像」里该包已安装的版本：apk add <pkg> 对已安装的包不会自动升级，
-# 所以仓库里虽有新版本、镜像里却是旧版本时，仍然必须显式 pin 才会升级（如 zlib）。
+# 所以仓库里虽有新版本、镜像里却是旧版本时，仍然必须显式 pin 才会升级。
 #
 # 结论行（三个通道取最高版本，再与基础镜像已装版本比较）：
 #   无需pinning                      → 镜像已带最新版，或包里原本没装、apk add 会直接装最新
@@ -27,7 +27,7 @@ usage() {
 
   -m, --mirrors   用 mirrors.nju.edu.cn 替换 dl-cdn.alpinelinux.org
                   （国内网络访问 dl-cdn 常因 DNS 失败；也可直接 MIRRORS=<镜像站> $0 ...）
-  BASE_IMAGE      用哪个镜像查看「已安装版本」，默认 ../Dockerfile.template 里 builder 阶段的镜像
+  BASE_IMAGE      用哪个镜像查看「已安装版本」，默认 alpine:latest（可用 BASE_IMAGE=alpine:3.25 指定）
 EOF
 }
 
@@ -53,13 +53,9 @@ if [ ${#pkgs[@]} -eq 0 ]; then
 fi
 set -- "${pkgs[@]}"
 
-# 基础镜像：默认与 ../Dockerfile.template 的 builder 阶段一致（apk add 就装在这个镜像上），
-# 找不到模板时退回 alpine。可用 BASE_IMAGE=<镜像:tag> 覆盖。
-if [ -z "${BASE_IMAGE:-}" ]; then
-  BASE_IMAGE=$(awk 'tolower($1) == "from" && tolower($3) == "as" && $4 == "builder" { print $2; exit }' \
-    ../Dockerfile.template 2>/dev/null || true)
-  BASE_IMAGE="${BASE_IMAGE:-alpine}"
-fi
+# 基础镜像：apk 仓库独立于上层项目，不读取父目录模板；
+# 默认 alpine:latest，可用 BASE_IMAGE=<镜像:tag> 指定实际使用的基础镜像。
+BASE_IMAGE="${BASE_IMAGE:-alpine}"
 
 if ! ls .abuild/*.pub >/dev/null 2>&1; then
   echo "未找到 .abuild/*.pub，请先执行 ./build-apk.sh 生成密钥与产物" >&2

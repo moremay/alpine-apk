@@ -13,7 +13,7 @@
 | `wolfssl/` | 5.9.4 | curl 的 TLS 后端，构建顺序上必须先于 curl |
 | `curl/` | 8.23.0 | 依赖 wolfssl，`update-curl-ssl.sh` 会自动把 wolfssl 的版本拼成 `wolfssl-dev=<ver>-r100` |
 
-> libxml2 不再由本仓库打包：Alpine 3.24-stable 的 2.13.9-r5 已包含所需的 2026 系列 CVE 修复
+> libxml2 不再由本仓库打包：Alpine 3.25-stable 的 2.13.9-r5 已包含所需的 2026 系列 CVE 修复
 > （CVE-2026-0989/0990/0992/11979/1757 及 86137～86144），Dockerfile 直接固定官方版本。
 > 注意：Alpine r5 未修复 CVE-2025-8732（`xmlcatalog` SGML 递归，CVSS 4.0 1.9 LOW），
 > 镜像未安装 `xmlcatalog`/`xmllint`，暂接受；详见主仓库 Readme。
@@ -88,7 +88,7 @@
 **1. 打包进镜像 / rootfs（离线）**
 
 ```dockerfile
-FROM alpine:3.24
+FROM alpine:3.25
 
 COPY x86_64 /usr/src/repo/x86_64
 COPY .abuild/*.pub /etc/apk/keys/
@@ -125,12 +125,12 @@ RUN wget -qO /etc/apk/keys/abuild.key.pub http://host:8000/.abuild/abuild.key.pu
 用来决定「固定到哪个版本的包」。每个通道只显示一行（main/community 取较高者），
 版本仅来自 community 时标注 `(community)`。
 
-还会列出**基础镜像**（默认取 `../Dockerfile.template` 里 builder 阶段的镜像，如 `alpine:3.24`，
-可用 `BASE_IMAGE=<镜像:tag>` 覆盖）中该包**已安装**的版本——因为 `apk add <pkg>` 不会自动升级
-已安装的包：仓库里已是新版、镜像自带旧版时，仍必须显式 pin 才会升级。
+还会列出**基础镜像**中该包**已安装**的版本——因为 `apk add <pkg>` 不会自动升级已安装的包：
+仓库里已是新版、镜像自带旧版时，仍必须显式 pin 才会升级。apk 仓库独立于上层项目，
+脚本不读取父目录模板；基础镜像默认 `alpine:latest`，可用 `BASE_IMAGE=alpine:3.25` 指定。
 
 ```bash
-./check-apk.sh curl wolfssl zlib
+BASE_IMAGE=alpine:3.25 ./check-apk.sh curl wolfssl zlib
 ```
 
 国内网络下 `dl-cdn.alpinelinux.org` 常因 DNS 解析失败而 `apk update` 报错（脚本此时会明确报错
@@ -142,30 +142,30 @@ MIRRORS=mirrors.aliyun.com ./check-apk.sh curl
 ```
 
 ```
-Alpine 3.24.4（stable: v3.24 + edge）
-基础镜像 = alpine:3.24（apk add 就执行在这个镜像上）
+Alpine 3.25.0（stable: v3.25 + edge）
+基础镜像 = alpine:3.25（apk add 就执行在这个镜像上）
 本地仓库 = /usr/src/repo（本仓库 ./build-apk.sh 产物）
 ==========================
 curl
-  8.23.0-r0                stable (v3.24)
+  8.23.0-r0                stable (v3.25)
   8.23.0-r0                edge
   8.23.0-r100              本地仓库
-  -                        基础镜像 (alpine:3.24)
+  -                        基础镜像 (alpine:3.25)
   => pinning local curl=8.23.0-r100
 ==========================
 wolfssl
-  5.9.4-r0 (community)     stable (v3.24)
+  5.9.4-r0 (community)     stable (v3.25)
   5.9.4-r0 (community)     edge
   5.9.4-r100               本地仓库
-  -                        基础镜像 (alpine:3.24)
+  -                        基础镜像 (alpine:3.25)
   => pinning local wolfssl=5.9.4-r100
 ==========================
 zlib
-  1.4-r0                   stable (v3.24)
+  1.4-r0                   stable (v3.25)
   1.4-r0                   edge
   -                        本地仓库
-  1.3.2-r1                 基础镜像 (alpine:3.24)
-  => pinning stable zlib=1.4-r0（基础镜像只有 1.3.2-r1，不 pin 不会升级）
+  1.4-r0                   基础镜像 (alpine:3.25)
+  => 无需pinning（基础镜像已带 1.4-r0）
 ==========================
 ```
 
@@ -174,7 +174,7 @@ zlib
 | 结论 | 含义 |
 | --- | --- |
 | `=> 无需pinning` | 镜像里没装该包（`apk add` 会直接装 stable 最新版），或镜像自带的版本已不低于最高版 |
-| `=> pinning stable <pkg>=<ver>` | 最高版在 stable，但镜像里是更旧的版本，不显式 pin 就不会升级（如 `zlib`） |
+| `=> pinning stable <pkg>=<ver>` | 最高版在 stable，但镜像里是更旧的版本，不显式 pin 就不会升级 |
 | `=> pinning edge <pkg>=<ver>` | 需固定到 edge 的版本（新版可能连带其它改动） |
 | `=> pinning local <pkg>=<ver>` | 需固定到本地仓库的包（`pkgrel=100`，含 backport） |
 | `=> 三处均未找到该包` | 包不在 stable/edge/本地仓库中，检查包名 |
@@ -184,9 +184,8 @@ zlib
 `libxml2` 现在直接使用 stable 的 `2.13.9-r5`，不再有本地 `-r100` 包；
 `pinning local` 仅用于 wolfssl/curl 这类本仓库重新打包的包。
 
-`zlib` 则是 `pinning stable` 的情况：stable/edge 已经是 `1.4-r0`，但 `alpine:3.24` 基础镜像自带
-`1.3.2-r1`，只写 `apk add zlib` 会保持旧版不升级，所以 Dockerfile 里保留 `zlib=~1.4-r0`
-（同理 `musl-utils` / `libcrypto3` / `libssl3` 固定到 edge 版本才会真正升级）。
+`zlib` 在 `alpine:3.25` 基础镜像中已经是 `1.4-r0`，`check-apk.sh` 会给出「无需pinning」；
+因此 Dockerfile 不再 pin `zlib` / `musl` / `musl-utils` / `busybox` / `libcrypto3` / `libssl3`。
 
 ## 验证产物
 
