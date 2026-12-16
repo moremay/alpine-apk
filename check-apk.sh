@@ -185,7 +185,7 @@ for pkg in "$@"; do
 
   # 取三处最高版本，结论给出是否需要在 Dockerfile 里 pin。
   # 比较的是完整版本号（含 -rN），pkgrel 参与比较且不忽略：
-  #   8.23.0-r100（本地）> 8.23.0-r0（stable/edge）
+  #   8.24.0-r100（本地）> 8.24.0-r0（stable）> 8.23.0-r0（edge）
   # 仅当版本号完全相同时才按 stable > edge > local 取（官方补丁优先于本地 backport）。
   newest_ch=""
   newest_v=""

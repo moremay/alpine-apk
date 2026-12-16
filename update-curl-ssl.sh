@@ -17,9 +17,10 @@ SCRIPT_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 
 # Alpine aports GitLab 仓库（使用 numeric ID 更可靠）
 ALPINE_GITLAB_API="https://gitlab.alpinelinux.org/api/v4/projects/1/repository"
-ALPINE_GITLAB_RAW="https://gitlab.alpinelinux.org/alpine/aports/-/raw/master"
+ALPINE_REF="${ALPINE_REF:-3.25-stable}"
+ALPINE_GITLAB_RAW="https://gitlab.alpinelinux.org/alpine/aports/-/raw/${ALPINE_REF}"
 
-# curl 在 main/，wolfssl 在 community/（Alpine edge/master 分支）
+# curl 在 main/，wolfssl 在 community/（默认 Alpine 3.25-stable，可用 ALPINE_REF 覆盖）
 PKG_CURL="curl"
 PKG_CURL_PATH="main/curl"
 PKG_WOLFSSL="wolfssl"
@@ -40,7 +41,7 @@ check_deps() {
 # 从 GitLab 列出指定目录下的所有文件（仅文件名）
 list_upstream_files() {
     local repo_path="$1"
-    local api_url="$ALPINE_GITLAB_API/tree?path=$repo_path&ref=master&per_page=100"
+    local api_url="$ALPINE_GITLAB_API/tree?path=$repo_path&ref=${ALPINE_REF}&per_page=100"
     local tmpfile
     tmpfile=$(mktemp)
 

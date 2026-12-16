@@ -11,12 +11,11 @@
 | 目录 | 版本 | 说明 |
 | --- | --- | --- |
 | `wolfssl/` | 5.9.4 | curl 的 TLS 后端，构建顺序上必须先于 curl |
-| `curl/` | 8.23.0 | 依赖 wolfssl，`update-curl-ssl.sh` 会自动把 wolfssl 的版本拼成 `wolfssl-dev=<ver>-r100` |
+| `curl/` | 8.24.0 | 依赖 wolfssl，`update-curl-ssl.sh` 会自动把 wolfssl 的版本拼成 `wolfssl-dev=<ver>-r100` |
 
-> libxml2 不再由本仓库打包：Alpine 3.25-stable 的 2.13.9-r5 已包含所需的 2026 系列 CVE 修复
-> （CVE-2026-0989/0990/0992/11979/1757 及 86137～86144），Dockerfile 直接固定官方版本。
-> 注意：Alpine r5 未修复 CVE-2025-8732（`xmlcatalog` SGML 递归，CVSS 4.0 1.9 LOW），
-> 镜像未安装 `xmlcatalog`/`xmllint`，暂接受；详见主仓库 Readme。
+> libxml2 不再由本仓库打包：Dockerfile 直接固定 edge 的 2.15.4-r0（libxslt 1.1.45 依赖
+> `so:libxml2.so.16`），已包含 CVE-2025-8732 及 CVE-2026-0989/0990/0992/11979/1757、
+> 86137～86144 等修复。
 
 所有包 `pkgrel` 统一为 `100`，既能与官方仓库区分，也便于在 Dockerfile 中锁定版本。
 
@@ -94,7 +93,7 @@ COPY x86_64 /usr/src/repo/x86_64
 COPY .abuild/*.pub /etc/apk/keys/
 
 RUN echo '/usr/src/repo/' >> /etc/apk/repositories && \
-    apk add --no-cache wolfssl=5.9.4-r100 curl=8.23.0-r100
+    apk add --no-cache wolfssl=5.9.4-r100 curl=8.24.0-r100
 ```
 
 **2. 通过 HTTP 提供仓库**
@@ -106,7 +105,7 @@ python3 -m http.server -d . 8000        # 或任何静态文件服务
 ```dockerfile
 RUN wget -qO /etc/apk/keys/abuild.key.pub http://host:8000/.abuild/abuild.key.pub && \
     echo 'http://host:8000/' >> /etc/apk/repositories && \
-    apk add --no-cache curl=8.23.0-r100
+    apk add --no-cache curl=8.24.0-r100
 ```
 
 **3. 作为源码仓库挂在项目里**（submodule / 子目录 / 构建前 `git clone` 均可），
@@ -114,7 +113,7 @@ RUN wget -qO /etc/apk/keys/abuild.key.pub http://host:8000/.abuild/abuild.key.pu
 
 注意：
 
-- 版本号带 `-r100`，与官方仓库同版本号（如 `curl 8.23.0-r0`）共存时不会互相覆盖；
+- 版本号带 `-r100`，与官方仓库同版本号（如 `curl 8.24.0-r0`）共存时不会互相覆盖；
   建议始终写完整版本（`pkg=ver-r100`），避免 `apk upgrade` 漂移到上游包。
 - `x86_64/`、`.abuild/` 不入库，**先在本仓库执行 `./build-apk.sh`** 才有可用的产物和公钥。
 - 需要其它架构时，需同时调整 `bin/build.sh` 里写死的 `~/x86_64` 与 `abuild -a`/构建容器平台。
@@ -147,11 +146,11 @@ Alpine 3.25.0（stable: v3.25 + edge）
 本地仓库 = /usr/src/repo（本仓库 ./build-apk.sh 产物）
 ==========================
 curl
-  8.23.0-r0                stable (v3.25)
+  8.24.0-r0                stable (v3.25)
   8.23.0-r0                edge
-  8.23.0-r100              本地仓库
+  8.24.0-r100              本地仓库
   -                        基础镜像 (alpine:3.25)
-  => pinning local curl=8.23.0-r100
+  => pinning local curl=8.24.0-r100
 ==========================
 wolfssl
   5.9.4-r0 (community)     stable (v3.25)
@@ -179,9 +178,11 @@ zlib
 | `=> pinning local <pkg>=<ver>` | 需固定到本地仓库的包（`pkgrel=100`，含 backport） |
 | `=> 三处均未找到该包` | 包不在 stable/edge/本地仓库中，检查包名 |
 
-比较的是**完整版本号（含 `-rN`）**，`pkgrel` 不忽略：`8.23.0-r100`（本地）> `8.23.0-r0`（stable/edge）。仅当版本号完全相同时才按 `stable > edge > local` 取。
+比较的是**完整版本号（含 `-rN`）**，`pkgrel` 不忽略：`8.24.0-r100`（本地）> `8.24.0-r0`（stable）> `8.23.0-r0`（edge）。仅当版本号完全相同时才按 `stable > edge > local` 取。
 
-`libxml2` 现在直接使用 stable 的 `2.13.9-r5`，不再有本地 `-r100` 包；
+例如 `libxslt` 在 3.25.1 上 stable 为 `1.1.43-r4`、edge 为 `1.1.45-r0`，因此 Dockerfile 固定 edge 的 `1.1.45-r0`。
+
+`libxml2` 现在固定 edge 的 `2.15.4-r0`（libxslt 1.1.45 依赖 libxml2 2.15），不再有本地 `-r100` 包；
 `pinning local` 仅用于 wolfssl/curl 这类本仓库重新打包的包。
 
 `zlib` 在 `alpine:3.25` 基础镜像中已经是 `1.4-r0`，`check-apk.sh` 会给出「无需pinning」；
